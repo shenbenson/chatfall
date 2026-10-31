@@ -1,0 +1,102 @@
+import { t } from '../shared/i18n';
+
+const CONFIRM_DELAY_MS = 200;
+
+type SendResult = 'sent' | 'unavailable' | 'failed';
+
+const readInput = (input: HTMLElement): string =>
+  input instanceof HTMLTextAreaElement ? input.value : (input.textContent ?? '').replace(/﻿/g, '');
+
+/**
+ * Twitch's fullscreen player hides its chat, so this types into Twitch's real input and presses
+ * its real send button. That keeps login, emotes and chat rules Twitch's job, and means no token
+ * ever passes through the extension. Success is only reported once Twitch has emptied the input.
+ */
+export async function sendThroughTwitch(text: string): Promise<SendResult> {
+  const input = document.querySelector<HTMLElement>('[data-a-target="chat-input"]');
+  if (!input || input.getAttribute('contenteditable') === 'false' || input.hasAttribute('disabled')) {
+    return 'unavailable';
+  }
+  input.focus();
+  if (input instanceof HTMLTextAreaElement) {
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+    setter?.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  } else {
+    // The editor only tracks input it sees as beforeinput events, which execCommand produces.
+    document.execCommand('selectAll');
+    document.execCommand('insertText', false, text);
+  }
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
+  const send = document.querySelector<HTMLButtonElement>('[data-a-target="chat-send-button"]');
+  if (send && !send.disabled) {
+    send.click();
+  } else {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+  }
+  await new Promise((resolve) => setTimeout(resolve, CONFIRM_DELAY_MS));
+  return readInput(input).trim() === '' ? 'sent' : 'failed';
+}
+
+export class ChatBox {
+  readonly el = document.createElement('div');
+  private input = document.createElement('input');
+  private error = document.createElement('div');
+  private sending = false;
+
+  constructor() {
+    this.el.className = 'tpd-chatbox';
+    this.el.hidden = true;
+    this.error.className = 'tpd-chatbox-error';
+    this.input.type = 'text';
+    this.input.maxLength = 500;
+    this.input.placeholder = t('chatPlaceholder');
+    this.input.setAttribute('aria-label', t('chatPlaceholder'));
+    this.el.append(this.error, this.input);
+
+    // Otherwise typing here would trigger Twitch's player hotkeys (f, m, k...).
+    for (const type of ['keydown', 'keyup', 'keypress'] as const) {
+      this.el.addEventListener(type, (event) => event.stopPropagation());
+    }
+    this.input.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape') this.close();
+      else if (event.key === 'Enter') void this.submit();
+    });
+  }
+
+  get isOpen(): boolean {
+    return !this.el.hidden;
+  }
+
+  open(): void {
+    this.el.hidden = false;
+    this.input.focus();
+  }
+
+  close(): void {
+    this.el.hidden = true;
+    this.error.textContent = '';
+    this.input.blur();
+  }
+
+  private async submit(): Promise<void> {
+    const text = this.input.value.trim();
+    if (!text) {
+      this.close();
+      return;
+    }
+    if (this.sending) return;
+    this.sending = true;
+    const result = await sendThroughTwitch(text);
+    this.sending = false;
+    if (result === 'sent') {
+      this.input.value = '';
+      this.error.textContent = '';
+    } else {
+      this.error.textContent = t(result === 'unavailable' ? 'chatUnavailable' : 'chatFailed');
+    }
+    if (this.isOpen) this.input.focus();
+  }
+}

@@ -1,0 +1,265 @@
+/* Comments */
+.tpd-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  font-family: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #fff;
+  user-select: none;
+}
+.tpd-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: pre;
+  visibility: hidden;
+  will-change: transform;
+  contain: layout style;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.9), 1px 1px 2px rgba(0, 0, 0, 0.9);
+}
+.tpd-name { opacity: 0.75; font-weight: 500; }
+.tpd-emote {
+  display: inline-block;
+  height: 1.3em;
+  vertical-align: -0.3em;
+  margin: 0 0.05em;
+}
+/* Sits past the tail so it never changes the comment's measured width. */
+.tpd-count {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  margin-left: 0.3em;
+  font-size: 0.8em;
+  line-height: 1.875;
+  color: #bf94ff;
+}
+.tpd-sub .tpd-count, .tpd-highlighted .tpd-count { color: inherit; }
+.tpd-sub, .tpd-bits { color: #bf94ff; }
+.tpd-highlighted { color: #ffd37a; }
+.tpd-mention { color: #ff9e9e; }
+.tpd-first { color: #7fe7c4; }
+
+/* Player control buttons, matching Twitch's own 32px round icon buttons */
+.tpd-control { display: inline-flex; position: relative; }
+.tpd-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9000px;
+  background: transparent;
+  color: #fff;
+  fill: currentColor;
+  cursor: pointer;
+}
+.tpd-icon-button:hover { background: rgba(255, 255, 255, 0.2); }
+.tpd-icon-button:active { background: rgba(255, 255, 255, 0.3); }
+.tpd-icon-button:focus-visible { outline: 2px solid #bf94ff; outline-offset: 1px; }
+.tpd-icon-button svg { display: block; width: 24px; height: 24px; }
+.tpd-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #fff;
+  color: #0e0e10;
+  font: 600 13px/1.2 Inter, Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s linear 0.1s;
+}
+.tpd-control:hover .tpd-tip { opacity: 1; }
+.tpd-control--panel-open .tpd-tip { display: none; }
+
+/* Settings panel, matching the player's settings menu */
+.tpd-panel {
+  position: absolute;
+  right: 10px;
+  bottom: 54px;
+  z-index: 3000;
+  box-sizing: border-box;
+  width: 300px;
+  max-height: calc(100% - 70px);
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--color-background-base, #18181b);
+  color: var(--color-text-base, #efeff1);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4), 0 0 4px rgba(0, 0, 0, 0.4);
+  font: 400 14px/1.4 Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  scrollbar-width: thin;
+}
+.tpd-panel[hidden] { display: none; }
+.tpd-panel *, .tpd-panel *::before { box-sizing: border-box; }
+.tpd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 4px;
+}
+.tpd-row--title { font-weight: 600; }
+.tpd-row--check { cursor: pointer; }
+.tpd-row--check:hover { background: var(--color-background-button-text-hover, rgba(83, 83, 95, 0.48)); }
+.tpd-divider { height: 1px; margin: 6px 8px; background: var(--color-border-base, rgba(83, 83, 95, 0.48)); }
+.tpd-value { color: var(--color-text-alt-2, #adadb8); font-variant-numeric: tabular-nums; }
+.tpd-field {
+  display: grid;
+  grid-template-columns: 76px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+}
+.tpd-field .tpd-value { text-align: right; font-size: 13px; }
+
+.tpd-toggle { position: relative; flex: none; width: 36px; height: 20px; margin: 0; }
+.tpd-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tpd-toggle span {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-border-toggle, #adadb8);
+  border-radius: 12px;
+  background: transparent;
+  pointer-events: none;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+.tpd-toggle span::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-text-alt-2, #adadb8);
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+.tpd-toggle input:checked + span { border-color: #a970ff; background: #000; }
+.tpd-toggle input:checked + span::before { transform: translateX(16px); background: #a970ff; }
+.tpd-toggle input:focus-visible + span { outline: 2px solid #bf94ff; outline-offset: 1px; }
+
+.tpd-segments {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--color-background-alt-2, #2f2f35);
+}
+.tpd-segments--inset { margin: 4px 8px 6px; }
+.tpd-segment {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tpd-segment:hover { background: rgba(255, 255, 255, 0.08); }
+.tpd-segment[aria-pressed="true"] { background: #9147ff; color: #fff; }
+.tpd-segment:focus-visible { outline: 2px solid #bf94ff; outline-offset: 1px; }
+
+.tpd-slider {
+  display: block;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+.tpd-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #a970ff var(--fill, 0%), rgba(255, 255, 255, 0.24) var(--fill, 0%));
+}
+.tpd-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+}
+.tpd-slider:focus-visible { outline: none; }
+.tpd-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #bf94ff; }
+
+.tpd-disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tpd-disclosure:hover { background: var(--color-background-button-text-hover, rgba(83, 83, 95, 0.48)); }
+.tpd-disclosure svg { width: 16px; height: 16px; fill: currentColor; transition: transform 0.1s ease; }
+.tpd-disclosure[aria-expanded="true"] svg { transform: rotate(90deg); }
+.tpd-stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 2px 8px 6px; font-size: 13px; }
+.tpd-stats[hidden] { display: none; }
+.tpd-stats dt { color: var(--color-text-alt-2, #adadb8); }
+.tpd-stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Fullscreen chat box, matching Twitch's chat input */
+.tpd-chatbox {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  z-index: 3000;
+  width: min(460px, calc(100% - 32px));
+  transform: translateX(-50%);
+  font: 400 14px/1.4 Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.tpd-chatbox[hidden] { display: none; }
+.tpd-chatbox input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  outline: none;
+  background: rgba(24, 24, 27, 0.92);
+  color: #efeff1;
+  font: inherit;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+}
+.tpd-chatbox input::placeholder { color: #adadb8; }
+.tpd-chatbox input:focus { border-color: #a970ff; }
+.tpd-chatbox-error {
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: rgba(24, 24, 27, 0.92);
+  color: #ff9e9e;
+  font-size: 13px;
+}
+.tpd-chatbox-error:empty { display: none; }

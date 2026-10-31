@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-harness/
+*.zip
+# Recorded chat contains real usernames, so it stays out of git.
+harness/logs/

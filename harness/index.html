@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Danmaku replay harness</title>
+    <link rel="stylesheet" href="/content.css" />
+    <style>
+      :root {
+        --color-background-base: #18181b;
+        --color-background-alt-2: #2f2f35;
+        --color-text-base: #efeff1;
+        --color-text-alt-2: #adadb8;
+        --color-border-base: rgba(83, 83, 95, 0.48);
+        --color-background-button-text-hover: rgba(83, 83, 95, 0.48);
+      }
+      body { margin: 0; background: #0e0e10; color: #efeff1; font: 14px Inter, system-ui, sans-serif; }
+      .video-player { position: relative; width: min(100vw, 1280px); aspect-ratio: 16 / 9; background: #000; }
+      .video-player__container { position: absolute; inset: 0; }
+      .video-ref video { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .video-player__overlay { position: absolute; inset: 0; pointer-events: none; }
+      .controls {
+        position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: flex-end; padding: 10px;
+        background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); pointer-events: auto;
+      }
+      .player-controls__right-control-group { display: flex; align-items: center; gap: 4px; }
+      .tw-button { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 9000px; background: transparent; fill: #fff; cursor: pointer; }
+      .tw-button svg { width: 24px; height: 24px; }
+      #readout { padding: 12px; font: 12px/1.6 ui-monospace, monospace; white-space: pre; }
+      #chat { display: flex; gap: 8px; padding: 0 12px; }
+      [data-a-target="chat-input"] { flex: 1; min-height: 20px; padding: 6px; border: 1px solid #555; }
+    </style>
+  </head>
+  <body>
+    <div data-a-target="video-player" data-a-player-type="site" class="video-player">
+      <div class="video-player__container">
+        <div class="video-ref"><video muted playsinline></video>
+        <div class="video-player__default-player">
+        <div class="video-player__overlay">
+          <div class="controls">
+            <div class="player-controls__right-control-group">
+              <button class="tw-button" data-a-target="player-settings-button" aria-label="Settings"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3a2 2 0 0 1 2 1.7l.2 1.2.9.4 1-.7a2 2 0 0 1 2.6.2 2 2 0 0 1 .2 2.6l-.7 1 .4.9 1.2.2a2 2 0 0 1 0 4l-1.2.2-.4.9.7 1a2 2 0 0 1-2.8 2.8l-1-.7-.9.4-.2 1.2a2 2 0 0 1-4 0l-.2-1.2-.9-.4-1 .7a2 2 0 0 1-2.8-2.8l.7-1-.4-.9-1.2-.2a2 2 0 0 1 0-4l1.2-.2.4-.9-.7-1a2 2 0 0 1 2.8-2.8l1 .7.9-.4.2-1.2A2 2 0 0 1 12 3Zm0 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg></button>
+              <button class="tw-button" data-a-target="player-fullscreen-button" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M8 3v2H3.996v4H2V3h6ZM2 15v6h6v-2H4v-4H2Zm18.002 0-.024 4H16v2h6v-6h-1.998ZM22 9V3h-5.993v2H20l.002 4H22Z"/></svg></button>
+            </div>
+          </div>
+        </div>
+        </div>
+        </div>
+      </div>
+    </div>
+    <div id="readout"></div>
+    <div id="chat">
+      <div data-a-target="chat-input" contenteditable="true"></div>
+      <button data-a-target="chat-send-button">Chat</button>
+    </div>
+    <script src="/harness.js"></script>
+  </body>
+</html>
