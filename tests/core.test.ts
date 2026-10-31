@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Engine } from '../src/core/engine';
 import { parseLine, type ChatMessage } from '../src/core/irc';
 import { LaneAllocator } from '../src/core/lanes';
+import type { Renderer } from '../src/core/overlay';
 import { Pipeline, type LiveHandle, type Prepared } from '../src/core/pipeline';
 import { buildSegments } from '../src/core/segments';
+import { Stats } from '../src/core/stats';
 import { dedupKey, displayWidth } from '../src/core/text';
 import { activePreset, areaBands, DEFAULTS, PRESETS, sanitize, type Settings } from '../src/shared/settings';
 import { channelFromPath } from '../src/content/player';
@@ -241,6 +244,94 @@ describe('Pipeline', () => {
   it('marks mentions of the logged-in user', () => {
     const prepared = candidate(pipeline({}, 'me'), message('hey @ME look'));
     expect(prepared.message.kind).toBe('mention');
+  });
+
+  it('lets the own message past every filter', () => {
+    const p = pipeline(
+      { hideEmoteOnly: true, minWidth: 10, maxWidth: 20, blockedUsers: ['me'], blockedWords: ['spoiler'] },
+      'me',
+    );
+    const own = { login: 'me' };
+    expect(p.process(message('!points', own), 0).action).toBe('candidate');
+    expect(p.process(message('k', own), 0).action).toBe('candidate');
+    expect(p.process(message('a spoiler that runs on for much too long', own), 0).action).toBe('candidate');
+    expect(p.process(message('Kappa', { ...own, emotes: [{ id: '25', start: 0, end: 5 }] }), 0).action).toBe('candidate');
+  });
+
+  it('never merges the own message into another comment', () => {
+    const p = pipeline({}, 'me');
+    const first = candidate(p, message('pog'));
+    p.admit(first, 1000, 0, 150);
+    expect(p.process(message('pog', { login: 'me' }), 1100).action).toBe('candidate');
+    expect(first.sources).toHaveLength(1);
+  });
+
+  it('admits the own message past the rate limit and the pool cap', () => {
+    const p = pipeline({ density: 1 }, 'me');
+    for (const text of ['a full sentence one', 'a full sentence two', 'a full sentence three']) {
+      p.admit(candidate(p, message(text)), 1000, 0, 150);
+    }
+    expect(p.admit(candidate(p, message('another sentence')), 1000, 0, 150)).toBe(false);
+    expect(p.admit(candidate(p, message('mine', { login: 'me' })), 1000, 150, 150)).toBe(true);
+  });
+});
+
+describe('Engine', () => {
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const setup = (lanesFree: () => boolean) => {
+    const spawned: string[] = [];
+    const renderer: Renderer = {
+      onScreen: 0,
+      animatedAllowance: () => 30,
+      spawn: (batch) =>
+        batch.map((prepared) => {
+          if (!lanesFree()) return null;
+          spawned.push(prepared.message.text);
+          return { isLive: () => true, addSource: () => undefined };
+        }),
+      removeSource: () => 0,
+      pause: () => undefined,
+      resume: () => undefined,
+      clear: () => undefined,
+      applySettings: () => undefined,
+    };
+    const images = { load: async () => true, isReady: () => true };
+    const stats = new Stats();
+    let now = 1000;
+    const engine = new Engine(renderer, images, { ...DEFAULTS, delay: 0 }, stats, () => undefined, 'me', () => now);
+    return { engine, spawned, stats, advance: (ms: number) => (now += ms) };
+  };
+
+  beforeAll(() => {
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
+  });
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('keeps retrying the own message when no lane is free, and gives up on others', async () => {
+    let free = false;
+    const { engine, spawned, stats, advance } = setup(() => free);
+    engine.handle({ type: 'message', message: message('someone else') });
+    engine.handle({ type: 'message', message: message('mine', { login: 'me' }) });
+    await wait(20);
+    advance(5000);
+    await wait(150);
+    expect(spawned).toEqual([]);
+    expect(stats.dropped).toBe(1);
+    free = true;
+    await wait(150);
+    expect(spawned).toEqual(['mine']);
+    engine.destroy();
+  });
+
+  it('shows the own message sent while paused, and ignores the rest', async () => {
+    const { engine, spawned } = setup(() => true);
+    engine.setPaused(true);
+    engine.handle({ type: 'message', message: message('someone else') });
+    engine.handle({ type: 'message', message: message('mine', { login: 'me' }) });
+    await wait(150);
+    expect(spawned).toEqual(['mine']);
+    engine.destroy();
   });
 });
 

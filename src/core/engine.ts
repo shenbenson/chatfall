@@ -1,6 +1,6 @@
 import type { ChatMessage, IrcEvent } from './irc';
 import { POOL_SIZE, type Renderer } from './overlay';
-import { Pipeline, type Prepared } from './pipeline';
+import { Pipeline, Priority, type Prepared } from './pipeline';
 import type { ThirdPartyEmote } from './segments';
 import type { Stats } from './stats';
 import type { Settings } from '../shared/settings';
@@ -68,14 +68,21 @@ export class Engine {
     if (wasEnabled && !settings.enabled) this.clear();
   }
 
-  /** Comments arriving while paused are dropped, not replayed as a burst on resume. */
+  /**
+   * Comments arriving while paused are dropped, not replayed as a burst on resume. The viewer's
+   * own messages are kept, and start flying on resume.
+   */
   setPaused(paused: boolean): void {
     if (paused === this.paused) return;
     this.paused = paused;
     if (paused) {
       this.pausedAt = this.now();
-      this.delayed = [];
-      this.dropPending();
+      this.delayed = this.delayed.filter(({ message }) => this.pipeline.isOwn(message));
+      this.pending = this.pending.filter((prepared) => {
+        if (prepared.priority === Priority.Own) return true;
+        this.pipeline.forget(prepared);
+        return false;
+      });
       this.renderer.pause();
     } else {
       this.renderer.resume(this.now() - this.pausedAt);
@@ -102,7 +109,7 @@ export class Engine {
 
   private ingest(message: ChatMessage): void {
     this.stats.received++;
-    if (!this.settings.enabled || this.paused) {
+    if (!this.settings.enabled || (this.paused && !this.pipeline.isOwn(message))) {
       this.stats.ignored++;
       return;
     }
@@ -213,6 +220,8 @@ export class Engine {
     for (const prepared of this.pending) (prepared.ready ? ready : waiting).push(prepared);
     this.pending = waiting;
     if (ready.length === 0) return;
+    // Lanes and pooled nodes go to the first in line, so a retried comment isn't outrun by newer ones.
+    ready.sort((a, b) => b.priority - a.priority);
 
     const handles = this.renderer.spawn(ready, now);
     for (let i = 0; i < ready.length; i++) {
@@ -221,7 +230,7 @@ export class Engine {
       if (handle) {
         this.pipeline.markSpawned(prepared, handle);
         this.stats.shown++;
-      } else if (now < prepared.expires) {
+      } else if (prepared.priority === Priority.Own || now < prepared.expires) {
         this.pending.push(prepared);
       } else {
         this.pipeline.forget(prepared);

@@ -14,6 +14,7 @@ export const enum Priority {
   Short = 0,
   Normal = 1,
   Highlight = 2,
+  Own = 3,
 }
 
 const SHORT_WIDTH = 6;
@@ -79,21 +80,29 @@ export class Pipeline {
     this.tokens = Math.min(this.tokens, this.capacity());
   }
 
+  isOwn(message: ChatMessage): boolean {
+    return message.login === this.ownLogin;
+  }
+
+  /** The viewer's own messages skip filters, merging and the rate limit: they always get a comment. */
   process(message: ChatMessage, now: number): Decision {
     const { settings } = this;
+    const own = this.isOwn(message);
     const lowerText = message.text.toLowerCase();
-    if (settings.hideCommands && message.text.startsWith('!')) return { action: 'filtered', reason: 'command' };
-    if (this.blockedUsers.has(message.login)) return { action: 'filtered', reason: 'blocked' };
-    if (settings.hideBots && this.bots.has(message.login)) return { action: 'filtered', reason: 'bot' };
-    for (const word of this.blockedWords) {
-      if (lowerText.includes(word)) return { action: 'filtered', reason: 'blocked' };
+    if (!own) {
+      if (settings.hideCommands && message.text.startsWith('!')) return { action: 'filtered', reason: 'command' };
+      if (this.blockedUsers.has(message.login)) return { action: 'filtered', reason: 'blocked' };
+      if (settings.hideBots && this.bots.has(message.login)) return { action: 'filtered', reason: 'bot' };
+      for (const word of this.blockedWords) {
+        if (lowerText.includes(word)) return { action: 'filtered', reason: 'blocked' };
+      }
     }
 
     const key = dedupKey(message.text);
     const source: Source = { id: message.id, login: message.login };
     this.sweep(now);
     const entry = this.dedup.get(key);
-    if (entry && entry.expires > now) {
+    if (!own && entry && entry.expires > now) {
       if (entry.pending) {
         entry.pending.sources.push(source);
         entry.expires = now + DEDUP_WINDOW_MS;
@@ -118,9 +127,11 @@ export class Pipeline {
         hasText ||= textWidth > 0;
       }
     }
-    if (settings.hideEmoteOnly && !hasText) return { action: 'filtered', reason: 'emoteOnly' };
-    if (width < settings.minWidth) return { action: 'filtered', reason: 'tooShort' };
-    if (width > settings.maxWidth && settings.maxWidth < NO_MAX_WIDTH) return { action: 'filtered', reason: 'tooLong' };
+    if (!own) {
+      if (settings.hideEmoteOnly && !hasText) return { action: 'filtered', reason: 'emoteOnly' };
+      if (width < settings.minWidth) return { action: 'filtered', reason: 'tooShort' };
+      if (width > settings.maxWidth && settings.maxWidth < NO_MAX_WIDTH) return { action: 'filtered', reason: 'tooLong' };
+    }
 
     const mentioned = this.ownLogin !== null && lowerText.includes(`@${this.ownLogin}`);
     if (mentioned && message.kind === 'normal') message.kind = 'mention';
@@ -128,7 +139,13 @@ export class Pipeline {
       key,
       segments,
       message,
-      priority: message.kind !== 'normal' ? Priority.Highlight : width < SHORT_WIDTH ? Priority.Short : Priority.Normal,
+      priority: own
+        ? Priority.Own
+        : message.kind !== 'normal'
+          ? Priority.Highlight
+          : width < SHORT_WIDTH
+            ? Priority.Short
+            : Priority.Normal,
       sources: [source],
       expires: 0,
       ready: false,
@@ -141,6 +158,7 @@ export class Pipeline {
    * Short messages lose access first, so the last of the budget goes to real sentences.
    */
   admit(prepared: Prepared, now: number, onScreen: number, hardCap: number): boolean {
+    if (prepared.priority === Priority.Own) return true;
     const capacity = this.capacity();
     this.tokens = Math.min(capacity, this.tokens + ((now - this.lastRefill) / 1000) * this.settings.density);
     this.lastRefill = now;
