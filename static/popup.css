@@ -1,0 +1,12 @@
+html, body { margin: 0; background: #18181b; }
+.tpd-panel {
+  position: static;
+  width: 280px;
+  max-height: 580px;
+  border: 0;
+  border-radius: 0;
+  background: #18181b;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.tpd-panel .tpd-back { background: #18181b; }

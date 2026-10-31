@@ -1,7 +1,7 @@
 import type { ChatMessage } from './irc';
 import { buildSegments, type Segment, type ThirdPartyEmote } from './segments';
 import { dedupKey, displayWidth } from './text';
-import type { Settings } from '../shared/settings';
+import { NO_MAX_WIDTH, type Settings } from '../shared/settings';
 
 export const KNOWN_BOTS = [
   'nightbot', 'streamelements', 'streamlabs', 'moobot', 'fossabot', 'wizebot', 'soundalerts',
@@ -48,7 +48,7 @@ interface DedupEntry {
   live: LiveHandle | null;
 }
 
-export type DropReason = 'command' | 'bot' | 'blocked' | 'emoteOnly' | 'tooShort';
+export type DropReason = 'command' | 'bot' | 'blocked' | 'emoteOnly' | 'tooShort' | 'tooLong';
 
 export type Decision =
   | { action: 'filtered'; reason: DropReason }
@@ -120,6 +120,7 @@ export class Pipeline {
     }
     if (settings.hideEmoteOnly && !hasText) return { action: 'filtered', reason: 'emoteOnly' };
     if (width < settings.minWidth) return { action: 'filtered', reason: 'tooShort' };
+    if (width > settings.maxWidth && settings.maxWidth < NO_MAX_WIDTH) return { action: 'filtered', reason: 'tooLong' };
 
     const mentioned = this.ownLogin !== null && lowerText.includes(`@${this.ownLogin}`);
     if (mentioned && message.kind === 'normal') message.kind = 'mention';

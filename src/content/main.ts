@@ -23,7 +23,6 @@ import {
 
 const WATCH_INTERVAL_MS = 1000;
 const SAVE_DEBOUNCE_MS = 400;
-const TOAST_MS = 3000;
 
 const ICON_ON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13v2H3zM8 11h13v2H8zM3 16h11v2H3z"/></svg>';
@@ -140,13 +139,6 @@ class ChannelSession {
     if (!this.isFullscreen()) this.chatBox.close();
   }
 
-  /** Returns false when there's no player on this page to hold the panel. */
-  openPanel(): boolean {
-    if (!this.player) return false;
-    if (!this.panel.isOpen) this.togglePanel();
-    return true;
-  }
-
   closePanelOnOutsideClick(target: EventTarget | null): void {
     if (!this.panel.isOpen || !(target instanceof Node)) return;
     if (this.panel.el.contains(target) || this.settingsButton.wrap.contains(target)) return;
@@ -255,9 +247,6 @@ export class App {
   async start(): Promise<void> {
     this.stored = await loadSettings();
     onSettingsChanged(() => void this.reload());
-    chrome.runtime.onMessage.addListener((message: { type?: string }) => {
-      if (message?.type === 'open-settings') this.openSettings();
-    });
     this.route();
     this.session?.attach();
     // A low-frequency tick instead of observing the whole document: catches SPA routes the
@@ -278,17 +267,6 @@ export class App {
     this.stored = await loadSettings();
     const session = this.session;
     if (session) session.applySettings(this.settingsFor(session.channel));
-  }
-
-  /** The toolbar icon lands here. Settings live in the player, so other pages just say so. */
-  private openSettings(): void {
-    if (this.session?.openPanel()) return;
-    const toast = document.createElement('div');
-    toast.className = 'tpd-toast';
-    toast.setAttribute('role', 'status');
-    toast.textContent = t('openChannelHint');
-    document.body.append(toast);
-    window.setTimeout(() => toast.remove(), TOAST_MS);
   }
 
   private onKeydown(event: KeyboardEvent): void {

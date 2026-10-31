@@ -13,6 +13,8 @@
         --color-border-base: rgba(83, 83, 95, 0.48);
         --color-background-button-text-hover: rgba(83, 83, 95, 0.48);
       }
+      /* Twitch's reset, which the extension's buttons have to hold up against. */
+      button { text-align: inherit; background: none; border: 0; padding: 0; color: inherit; }
       body { margin: 0; background: #0e0e10; color: #efeff1; font: 14px Inter, system-ui, sans-serif; }
       .video-player { position: relative; width: min(100vw, 1280px); aspect-ratio: 16 / 9; background: #000; }
       .video-player__container { position: absolute; inset: 0; }

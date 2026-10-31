@@ -28,8 +28,4 @@ const area = () => {
     local: area(),
     onChanged: { addListener() {}, removeListener() {} },
   },
-  runtime: {
-    // Lets a test act as the toolbar icon.
-    onMessage: { addListener: (listener: unknown) => Object.assign(globalThis, { sendToContent: listener }) },
-  },
 };

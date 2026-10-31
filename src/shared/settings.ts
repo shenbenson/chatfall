@@ -1,4 +1,5 @@
-export type Area = 'full' | 'top' | 'avoidCenter';
+/** Percent of the player's height, from the top, that comments may use. */
+export type Area = '10' | '25' | '50' | '75' | '100';
 export type AnimatedMode = 'all' | 'limited' | 'static';
 
 export interface Settings {
@@ -8,9 +9,11 @@ export interface Settings {
   /** Seconds a comment takes to cross the player. */
   duration: number;
   opacity: number;
-  /** Font size in px at a 720p-tall player; scales with the player. */
+  /** Font size in px at a 1080p-tall player; scales with the player. */
   fontSize: number;
   area: Area;
+  /** Splits the area between the top and bottom of the player, leaving the middle clear. */
+  avoidCenter: boolean;
   /** Holds chat back so it lines up with the video, in seconds. */
   delay: number;
   showNames: boolean;
@@ -22,6 +25,8 @@ export interface Settings {
   hideEmoteOnly: boolean;
   /** Minimum display width. CJK characters and emotes count as 2, so `草` still passes at 2. */
   minWidth: number;
+  /** Maximum display width, counted the same way. `NO_MAX_WIDTH` turns the limit off. */
+  maxWidth: number;
   blockedWords: string[];
   blockedUsers: string[];
   hotkey: string;
@@ -33,7 +38,8 @@ export const DEFAULTS: Settings = {
   duration: 10,
   opacity: 0.9,
   fontSize: 24,
-  area: 'top',
+  area: '50',
+  avoidCenter: false,
   delay: 0,
   showNames: false,
   userColors: false,
@@ -43,6 +49,7 @@ export const DEFAULTS: Settings = {
   hideBots: true,
   hideEmoteOnly: false,
   minWidth: 2,
+  maxWidth: 100,
   blockedWords: [],
   blockedUsers: [],
   hotkey: 'Alt+D',
@@ -52,18 +59,31 @@ export const LIMITS = {
   density: [1, 40],
   duration: [4, 20],
   opacity: [0.2, 1],
-  fontSize: [14, 48],
+  fontSize: [12, 48],
   delay: [0, 30],
   minWidth: [0, 20],
+  maxWidth: [20, 200],
 } as const;
+
+export const NO_MAX_WIDTH = LIMITS.maxWidth[1];
 
 export type PresetName = 'light' | 'balanced' | 'full';
 
 export const PRESETS: Record<PresetName, Pick<Settings, 'density' | 'duration' | 'area'>> = {
-  light: { density: 4, duration: 12, area: 'top' },
-  balanced: { density: 10, duration: 10, area: 'top' },
-  full: { density: 30, duration: 8, area: 'full' },
+  light: { density: 4, duration: 12, area: '25' },
+  balanced: { density: 10, duration: 10, area: '50' },
+  full: { density: 30, duration: 8, area: '100' },
 };
+
+const MAX_AVOID_CENTER_BAND = 0.28;
+
+/** Fraction bands of the player height comments may use. */
+export function areaBands({ area, avoidCenter }: Pick<Settings, 'area' | 'avoidCenter'>): [number, number][] {
+  const share = Number(area) / 100;
+  if (!avoidCenter) return [[0, share]];
+  const band = Math.min(share / 2, MAX_AVOID_CENTER_BAND);
+  return [[0, band], [1 - band, 1]];
+}
 
 export function activePreset(settings: Settings): PresetName | null {
   for (const name of Object.keys(PRESETS) as PresetName[]) {
@@ -79,7 +99,9 @@ export function activePreset(settings: Settings): PresetName | null {
   return null;
 }
 
-const AREAS: readonly Area[] = ['full', 'top', 'avoidCenter'];
+export const AREAS: readonly Area[] = ['10', '25', '50', '75', '100'];
+/** Values saved by earlier versions. */
+const LEGACY_AREAS: Record<string, Area> = { top: '50', full: '100', avoidCenter: '100' };
 const ANIMATED: readonly AnimatedMode[] = ['all', 'limited', 'static'];
 const MAX_LIST_ITEMS = 2000;
 
@@ -95,7 +117,7 @@ export function sanitize(input: unknown): Partial<Settings> {
   if (!input || typeof input !== 'object') return {};
   const source = input as Record<string, unknown>;
   const out: Partial<Settings> = {};
-  for (const key of ['enabled', 'showNames', 'userColors', 'highlights', 'hideCommands', 'hideBots', 'hideEmoteOnly'] as const) {
+  for (const key of ['enabled', 'avoidCenter', 'showNames', 'userColors', 'highlights', 'hideCommands', 'hideBots', 'hideEmoteOnly'] as const) {
     if (typeof source[key] === 'boolean') out[key] = source[key] as boolean;
   }
   for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
@@ -105,6 +127,10 @@ export function sanitize(input: unknown): Partial<Settings> {
     }
   }
   if (AREAS.includes(source.area as Area)) out.area = source.area as Area;
+  else if (typeof source.area === 'string' && Object.hasOwn(LEGACY_AREAS, source.area)) {
+    out.area = LEGACY_AREAS[source.area];
+    if (source.area === 'avoidCenter') out.avoidCenter = true;
+  }
   if (ANIMATED.includes(source.animated as AnimatedMode)) out.animated = source.animated as AnimatedMode;
   if ('blockedWords' in source) out.blockedWords = cleanList(source.blockedWords);
   if ('blockedUsers' in source) out.blockedUsers = cleanList(source.blockedUsers);

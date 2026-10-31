@@ -4,7 +4,7 @@ import { LaneAllocator } from '../src/core/lanes';
 import { Pipeline, type LiveHandle, type Prepared } from '../src/core/pipeline';
 import { buildSegments } from '../src/core/segments';
 import { dedupKey, displayWidth } from '../src/core/text';
-import { activePreset, DEFAULTS, PRESETS, sanitize, type Settings } from '../src/shared/settings';
+import { activePreset, areaBands, DEFAULTS, PRESETS, sanitize, type Settings } from '../src/shared/settings';
 import { channelFromPath } from '../src/content/player';
 
 const message = (text: string, overrides: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -251,6 +251,27 @@ describe('settings', () => {
       blockedWords: ['foo'],
     });
     expect(sanitize(null)).toEqual({});
+  });
+
+  it('filters messages over the max length unless the limit is off', () => {
+    const long = 'a'.repeat(150);
+    expect(new Pipeline({ ...DEFAULTS, maxWidth: 100 }, () => undefined).process(message(long), 0)).toMatchObject({ reason: 'tooLong' });
+    expect(new Pipeline({ ...DEFAULTS, maxWidth: 100 }, () => undefined).process(message('a'.repeat(100)), 0).action).toBe('candidate');
+    expect(new Pipeline({ ...DEFAULTS, maxWidth: 200 }, () => undefined).process(message('a'.repeat(450)), 0).action).toBe('candidate');
+  });
+
+  it('migrates display areas saved by earlier versions', () => {
+    expect(sanitize({ area: 'top' })).toEqual({ area: '50' });
+    expect(sanitize({ area: 'full' })).toEqual({ area: '100' });
+    expect(sanitize({ area: 'avoidCenter' })).toEqual({ area: '100', avoidCenter: true });
+    expect(sanitize({ area: 'constructor' })).toEqual({});
+  });
+
+  it('turns the display area into bands of the player', () => {
+    expect(areaBands({ area: '25', avoidCenter: false })).toEqual([[0, 0.25]]);
+    expect(areaBands({ area: '50', avoidCenter: true })).toEqual([[0, 0.25], [0.75, 1]]);
+    // The center stays clear even at full.
+    expect(areaBands({ area: '100', avoidCenter: true })).toEqual([[0, 0.28], [0.72, 1]]);
   });
 
   it('recognizes presets', () => {

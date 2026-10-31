@@ -2,8 +2,11 @@ import type { Stats } from '../core/stats';
 import { t } from '../shared/i18n';
 import {
   activePreset,
+  AREAS,
+  DEFAULTS,
   hotkeyFromEvent,
   LIMITS,
+  NO_MAX_WIDTH,
   PRESETS,
   type AnimatedMode,
   type Area,
@@ -53,7 +56,8 @@ export class Panel {
   private advanced = el('div', '');
   private cancelHotkeyCapture: (() => void) | null = null;
 
-  constructor(private host: PanelHost) {
+  /** `inPlayer` is false for the toolbar menu, which has no channel and closes when a file dialog opens. */
+  constructor(private host: PanelHost, private inPlayer = true) {
     this.el.hidden = true;
     this.el.setAttribute('role', 'dialog');
     this.el.setAttribute('aria-label', t('panelOpen'));
@@ -66,25 +70,31 @@ export class Panel {
       this.presets(),
       el('div', 'tpd-divider'),
       this.slider('density', t('density'), 1, (v) => t('unitPerSecond', String(v))),
-      this.slider('duration', t('speed'), 1, (v) => t('unitSeconds', String(v))),
+      // Stored as seconds on screen, so a higher speed is a lower value.
+      this.slider('duration', t('speed'), 1, (v) => `${(DEFAULTS.duration / v).toFixed(1)}×`, undefined, true),
       this.slider('opacity', t('opacity'), 0.05, (v) => `${Math.round(v * 100)}%`),
       this.slider('fontSize', t('fontSize'), 1, (v) => `${v}px`),
       this.slider('delay', t('delay'), 0.5, (v) => t('unitSeconds', String(v)), t('delayHint')),
       this.segmentField<Area>(
         t('area'),
-        [['top', t('areaTop')], ['avoidCenter', t('areaAvoidCenter')], ['full', t('areaFull')]],
+        AREAS.map((area) => [area, area === '100' ? t('areaFull') : `${area}%`]),
         () => host.settings().area,
         (area) => host.update({ area }),
       ),
       el('div', 'tpd-divider'),
-      this.toggleRow(t('thisChannelOnly'), '', () => host.channelOnly(), (value) => host.setChannelOnly(value)),
-      this.statsSection(),
+      ...(inPlayer
+        ? [
+            this.toggleRow(t('thisChannelOnly'), '', () => host.channelOnly(), (value) => host.setChannelOnly(value)),
+            this.statsSection(),
+          ]
+        : []),
       this.advancedButton(),
     );
     this.advanced.hidden = true;
     this.advanced.append(
       this.backButton(),
       el('div', 'tpd-heading', t('optionsGeneral')),
+      this.settingToggle('avoidCenter', t('areaAvoidCenter')),
       this.settingToggle('showNames', t('showNames')),
       this.settingToggle('userColors', t('userColors')),
       this.settingToggle('highlights', t('highlights')),
@@ -99,6 +109,7 @@ export class Panel {
       this.settingToggle('hideBots', t('hideBots')),
       this.settingToggle('hideEmoteOnly', t('hideEmoteOnly')),
       this.slider('minWidth', t('minWidth'), 1, String),
+      this.slider('maxWidth', t('maxWidth'), 10, (v) => (v === NO_MAX_WIDTH ? t('noLimit') : String(v)), t('maxWidthHint')),
       this.listField('blockedWords', t('blockedWords')),
       this.listField('blockedUsers', t('blockedUsers')),
       el('div', 'tpd-heading', t('optionsBehavior')),
@@ -319,7 +330,7 @@ export class Panel {
         link.click();
         URL.revokeObjectURL(link.href);
       }),
-      action(t('import'), () => file.click()),
+      ...(this.inPlayer ? [action(t('import'), () => file.click())] : []),
       action(t('reset'), () => void this.host.resetDefaults()),
       file,
     );
@@ -343,8 +354,11 @@ export class Panel {
     step: number,
     format: (value: number) => string,
     title?: string,
+    reversed = false,
   ): HTMLElement {
     const [min, max] = LIMITS[key];
+    // Mirroring is its own inverse, so this converts both ways between value and thumb position.
+    const mirror = (n: number) => (reversed ? min + max - n : n);
     const field = el('div', 'tpd-field');
     if (title) field.title = title;
     const value = el('span', 'tpd-value');
@@ -356,17 +370,17 @@ export class Panel {
     input.setAttribute('aria-label', label);
     const paint = (current: number) => {
       value.textContent = format(current);
-      input.style.setProperty('--fill', `${((current - min) / (max - min)) * 100}%`);
+      input.style.setProperty('--fill', `${((mirror(current) - min) / (max - min)) * 100}%`);
     };
     input.addEventListener('input', () => {
-      const current = Number(input.value);
+      const current = mirror(Number(input.value));
       paint(current);
       this.host.update({ [key]: current });
     });
     field.append(el('span', '', label), input, value);
     this.refreshers.push(() => {
       const current = this.host.settings()[key] as number;
-      input.value = String(current);
+      input.value = String(mirror(current));
       paint(current);
     });
     return field;

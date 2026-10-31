@@ -111,7 +111,7 @@ const extension = {
   ...common,
   entryPoints: {
     content: 'src/content/index.ts',
-    background: 'src/background.ts',
+    popup: 'src/popup/popup.ts',
   },
   outdir: 'dist',
   format: 'iife',
@@ -121,13 +121,15 @@ if (args.has('--harness')) {
   rmSync('dist-harness', { recursive: true, force: true });
   await build({
     ...common,
-    entryPoints: { harness: 'harness/harness.ts' },
+    entryPoints: { harness: 'harness/harness.ts', popup: 'harness/popup.ts' },
     outdir: 'dist-harness',
     format: 'iife',
     sourcemap: true,
   });
   cpSync('harness/index.html', 'dist-harness/index.html');
   cpSync('src/content/content.css', 'dist-harness/content.css');
+  cpSync('static/popup.html', 'dist-harness/popup.html');
+  cpSync('static/popup.css', 'dist-harness/popup.css');
 } else {
   rmSync('dist', { recursive: true, force: true });
   copyStatic('dist');

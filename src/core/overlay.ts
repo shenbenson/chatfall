@@ -1,6 +1,6 @@
 import { LaneAllocator } from './lanes';
 import type { LiveHandle, Prepared, Source } from './pipeline';
-import type { Area, Settings } from '../shared/settings';
+import { areaBands, type Settings } from '../shared/settings';
 
 export const POOL_SIZE = 150;
 const MAX_ANIMATED_ON_SCREEN = 30;
@@ -55,18 +55,6 @@ class Bubble implements LiveHandle {
   }
 }
 
-/** Fraction bands of the player height comments may use. */
-function bands(area: Area): [number, number][] {
-  switch (area) {
-    case 'top':
-      return [[0, 0.5]];
-    case 'avoidCenter':
-      return [[0, 0.28], [0.72, 1]];
-    default:
-      return [[0, 1]];
-  }
-}
-
 /**
  * Pooled DOM renderer. Every moving comment is a compositor-driven WAAPI transform, so nothing
  * here runs per frame: the only main-thread work is filling, measuring and starting at spawn.
@@ -116,7 +104,10 @@ export class Overlay implements Renderer {
 
   applySettings(settings: Settings): void {
     // Laying out resets the lanes, so settings that don't move them mustn't trigger it.
-    const moved = settings.fontSize !== this.settings.fontSize || settings.area !== this.settings.area;
+    const moved =
+      settings.fontSize !== this.settings.fontSize ||
+      settings.area !== this.settings.area ||
+      settings.avoidCenter !== this.settings.avoidCenter;
     this.settings = settings;
     this.root.style.opacity = String(settings.opacity);
     if (moved) this.layoutLanes();
@@ -135,16 +126,18 @@ export class Overlay implements Renderer {
   }
 
   private layoutLanes(): void {
-    const scale = Math.min(1.8, Math.max(0.7, (this.height || 720) / 720));
+    const scale = Math.min(1.4, Math.max(0.7, (this.height || 1080) / 1080));
     this.fontPx = Math.round(this.settings.fontSize * scale);
     this.root.style.fontSize = `${this.fontPx}px`;
     const lineHeight = Math.round(this.fontPx * LINE_HEIGHT);
     const tops: number[] = [];
-    for (const [from, to] of bands(this.settings.area)) {
+    for (const [from, to] of areaBands(this.settings)) {
       // The bottom strip belongs to Twitch's controls.
       const end = this.height * to - lineHeight - (to === 1 ? CONTROLS_HEIGHT : 0);
       for (let y = this.height * from + (from === 0 ? 8 : 0); y <= end; y += lineHeight) tops.push(Math.round(y));
     }
+    // A narrow area on a small player still gets one lane rather than silently showing nothing.
+    if (!tops.length && this.height) tops.push(8);
     this.laneTops = tops;
     this.lanes.configure(tops.length);
     this.lanes.reset();

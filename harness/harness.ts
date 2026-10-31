@@ -81,7 +81,7 @@ function trackFrames() {
 async function main(): Promise<void> {
   const log = await loadLog();
   const overrides = params.get('settings');
-  await saveGlobal(sanitize(overrides ? JSON.parse(overrides) : { density: 40, duration: 8, area: 'full' }));
+  await saveGlobal(sanitize(overrides ? JSON.parse(overrides) : { density: 40, duration: 8, area: '100' }));
   startVideo();
   mockTwitchChat();
   document.querySelector('[data-a-target="player-fullscreen-button"]')!.addEventListener('click', () => {

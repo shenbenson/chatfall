@@ -8,7 +8,7 @@ A Chrome extension that flies Twitch chat across the video as danmaku (弹幕) c
 - **Merging:** repeated reactions become a single comment with a ×N badge
 - **Moderation:** deleted messages and banned users' messages leave the screen
 - **Chat delay** to line chat up with your stream delay
-- **Controls:** player buttons, a settings popup with quick and advanced views, presets, live stats, and a hotkey (Alt+D)
+- **Controls:** player buttons, a settings popup with quick and advanced views, presets, live stats, a toolbar menu, and a hotkey (Alt+D)
 - **Fullscreen chat box** (press Enter) that sends through Twitch's own chat input, so no login token touches the extension
 - **Settings:** global and per-channel, with import and export, in English and Chinese
 

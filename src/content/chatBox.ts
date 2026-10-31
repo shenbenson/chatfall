@@ -1,6 +1,7 @@
 import { t } from '../shared/i18n';
 
 const CONFIRM_DELAY_MS = 200;
+const IDLE_CLOSE_MS = 4000;
 
 type SendResult = 'sent' | 'unavailable' | 'failed';
 
@@ -44,6 +45,7 @@ export class ChatBox {
   private input = document.createElement('input');
   private error = document.createElement('div');
   private sending = false;
+  private idleTimer = 0;
 
   constructor() {
     this.el.className = 'tpd-chatbox';
@@ -64,6 +66,21 @@ export class ChatBox {
       if (event.key === 'Escape') this.close();
       else if (event.key === 'Enter') void this.submit();
     });
+    this.input.addEventListener('input', () => this.closeWhenIdle());
+    // Sending moves focus to Twitch's input for a moment, which isn't leaving the box.
+    this.input.addEventListener('blur', () => {
+      if (!this.sending) this.closeIfEmpty();
+    });
+  }
+
+  private closeIfEmpty(): void {
+    if (!this.input.value.trim() && !this.sending) this.close();
+  }
+
+  /** Stays out of the video unless there's a draft worth keeping on screen. */
+  private closeWhenIdle(): void {
+    window.clearTimeout(this.idleTimer);
+    this.idleTimer = window.setTimeout(() => this.closeIfEmpty(), IDLE_CLOSE_MS);
   }
 
   get isOpen(): boolean {
@@ -73,9 +90,11 @@ export class ChatBox {
   open(): void {
     this.el.hidden = false;
     this.input.focus();
+    this.closeWhenIdle();
   }
 
   close(): void {
+    window.clearTimeout(this.idleTimer);
     this.el.hidden = true;
     this.error.textContent = '';
     this.input.blur();
@@ -93,10 +112,12 @@ export class ChatBox {
     this.sending = false;
     if (result === 'sent') {
       this.input.value = '';
-      this.error.textContent = '';
-    } else {
-      this.error.textContent = t(result === 'unavailable' ? 'chatUnavailable' : 'chatFailed');
+      this.close();
+      // Focus is still in Twitch's input, where the next Enter wouldn't reach us.
+      (document.activeElement as HTMLElement | null)?.blur();
+      return;
     }
+    this.error.textContent = t(result === 'unavailable' ? 'chatUnavailable' : 'chatFailed');
     if (this.isOpen) this.input.focus();
   }
 }
