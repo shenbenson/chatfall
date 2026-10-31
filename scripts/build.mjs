@@ -137,7 +137,7 @@ if (args.has('--harness')) {
   } else {
     await build({ ...extension, minify: args.has('--zip') });
     if (args.has('--zip')) {
-      writeFileSync('twitch-plus.zip', zipDirectory('dist'));
+      writeFileSync('chatfall.zip', zipDirectory('dist'));
     }
   }
 }

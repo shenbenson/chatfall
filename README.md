@@ -1,4 +1,4 @@
-# Twitch Plus Danmaku
+# Chatfall for Twitch
 
 A Chrome extension that flies Twitch chat across the video as danmaku (弹幕) comments.
 
@@ -33,7 +33,7 @@ Then open `chrome://extensions`, turn on Developer mode, choose **Load unpacked*
 | `npm run typecheck` | Runs the TypeScript checker |
 | `npm run harness` | Serves the replay harness at `http://localhost:4173/testchannel` |
 | `npm run record -- <channel> <minutes>` | Records public chat to `harness/logs/` (gitignored) |
-| `npm run package` | Writes a minified `twitch-plus.zip` |
+| `npm run package` | Writes a minified `chatfall.zip` |
 
 ## Replay harness
 

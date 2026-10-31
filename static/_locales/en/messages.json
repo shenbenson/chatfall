@@ -1,5 +1,5 @@
 {
-  "extName": { "message": "Twitch Plus Danmaku" },
+  "extName": { "message": "Chatfall for Twitch" },
   "extDescription": { "message": "Fly Twitch chat across the video as smooth, filterable danmaku comments." },
   "toggleOn": { "message": "Hide danmaku" },
   "toggleOff": { "message": "Show danmaku" },

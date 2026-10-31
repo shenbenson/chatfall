@@ -315,7 +315,7 @@ export class Panel {
       action(t('export'), () => {
         const link = el('a', '');
         link.href = URL.createObjectURL(new Blob([this.host.exportBackup()], { type: 'application/json' }));
-        link.download = 'twitch-plus-settings.json';
+        link.download = 'chatfall-settings.json';
         link.click();
         URL.revokeObjectURL(link.href);
       }),

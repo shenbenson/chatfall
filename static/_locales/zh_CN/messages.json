@@ -1,5 +1,5 @@
 {
-  "extName": { "message": "Twitch Plus 弹幕" },
+  "extName": { "message": "Chatfall 弹幕 for Twitch" },
   "extDescription": { "message": "让 Twitch 聊天以流畅、可过滤的弹幕形式飘过视频。" },
   "toggleOn": { "message": "隐藏弹幕" },
   "toggleOff": { "message": "显示弹幕" },

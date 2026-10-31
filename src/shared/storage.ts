@@ -55,13 +55,13 @@ export function onSettingsChanged(listener: () => void): () => void {
 }
 
 export function exportSettings(stored: StoredSettings): string {
-  return JSON.stringify({ app: 'twitch-plus', version: 1, ...stored }, null, 2);
+  return JSON.stringify({ app: 'chatfall', version: 1, ...stored }, null, 2);
 }
 
 /** Throws if the file isn't a settings export. Replaces everything currently stored. */
 export async function importSettings(text: string): Promise<void> {
   const data = JSON.parse(text) as { app?: string; global?: unknown; channels?: Record<string, unknown> };
-  if (data?.app !== 'twitch-plus') throw new Error('not a settings export');
+  if (data?.app !== 'chatfall') throw new Error('not a settings export');
   await Promise.all([chrome.storage.sync.clear(), chrome.storage.local.clear()]);
   await saveGlobal(sanitize(data.global));
   for (const [channel, overrides] of Object.entries(data.channels ?? {})) {
