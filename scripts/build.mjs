@@ -1,10 +1,49 @@
 import { build, context } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 
 const args = new Set(process.argv.slice(2));
 const common = { bundle: true, target: 'chrome116', logLevel: 'info', legalComments: 'none' };
+
+/** Zips a directory with its files at the archive root, which is what the stores require. */
+function zipDirectory(dir) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  const names = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => `${entry.parentPath}/${entry.name}`.replaceAll('\\', '/').slice(dir.length + 1))
+    .sort();
+  for (const name of names) {
+    const data = readFileSync(`${dir}/${name}`);
+    const packed = deflateRawSync(data);
+    const path = Buffer.from(name);
+    // Version, UTF-8 flag, deflate, then a fixed 1980-01-01 timestamp so builds are reproducible.
+    const shared = Buffer.alloc(26);
+    shared.writeUInt16LE(20, 0);
+    shared.writeUInt16LE(0x0800, 2);
+    shared.writeUInt16LE(8, 4);
+    shared.writeUInt16LE(0x0021, 8);
+    shared.writeUInt32LE(crc32(data), 10);
+    shared.writeUInt32LE(packed.length, 14);
+    shared.writeUInt32LE(data.length, 18);
+    shared.writeUInt16LE(path.length, 22);
+    const local = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), shared, path, packed]);
+    const tail = Buffer.alloc(14);
+    tail.writeUInt32LE(offset, 10);
+    centrals.push(Buffer.concat([Buffer.from([0x50, 0x4b, 1, 2, 20, 0]), shared, tail, path]));
+    locals.push(local);
+    offset += local.length;
+  }
+  const central = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(names.length, 8);
+  end.writeUInt16LE(names.length, 10);
+  end.writeUInt32LE(central.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, central, end]);
+}
 
 /** Renders the icon (rounded square with three flying lines) to a PNG without any image dependency. */
 function iconPng(size) {
@@ -73,7 +112,6 @@ const extension = {
   entryPoints: {
     content: 'src/content/index.ts',
     background: 'src/background.ts',
-    options: 'src/options/options.ts',
   },
   outdir: 'dist',
   format: 'iife',
@@ -83,17 +121,13 @@ if (args.has('--harness')) {
   rmSync('dist-harness', { recursive: true, force: true });
   await build({
     ...common,
-    entryPoints: { harness: 'harness/harness.ts', options: 'harness/options.ts' },
+    entryPoints: { harness: 'harness/harness.ts' },
     outdir: 'dist-harness',
     format: 'iife',
     sourcemap: true,
   });
   cpSync('harness/index.html', 'dist-harness/index.html');
   cpSync('src/content/content.css', 'dist-harness/content.css');
-  cpSync('static/options.html', 'dist-harness/options.html');
-  cpSync('static/options.css', 'dist-harness/options.css');
-  mkdirSync('dist-harness/icons', { recursive: true });
-  writeFileSync('dist-harness/icons/48.png', iconPng(48));
 } else {
   rmSync('dist', { recursive: true, force: true });
   copyStatic('dist');
@@ -103,7 +137,7 @@ if (args.has('--harness')) {
   } else {
     await build({ ...extension, minify: args.has('--zip') });
     if (args.has('--zip')) {
-      execFileSync('tar', ['-a', '-c', '-f', '../twitch-plus.zip', '.'], { cwd: 'dist', stdio: 'inherit' });
+      writeFileSync('twitch-plus.zip', zipDirectory('dist'));
     }
   }
 }

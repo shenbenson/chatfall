@@ -227,6 +227,103 @@
 .tpd-stats dt { color: var(--color-text-alt-2, #adadb8); }
 .tpd-stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Advanced view */
+.tpd-panel > div[hidden] { display: none; }
+.tpd-back {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-background-base, #18181b);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tpd-back:hover { color: #bf94ff; }
+.tpd-back svg { width: 16px; height: 16px; fill: currentColor; transform: rotate(180deg); }
+.tpd-back:focus-visible, .tpd-disclosure:focus-visible, .tpd-button:focus-visible, .tpd-credits a:focus-visible {
+  outline: 2px solid #bf94ff;
+  outline-offset: 1px;
+}
+.tpd-heading {
+  margin: 10px 8px 2px;
+  color: var(--color-text-alt-2, #adadb8);
+  font-size: 12px;
+  font-weight: 600;
+}
+.tpd-row--check > span:first-child { padding: 6px 0; }
+.tpd-list-field { display: block; padding: 4px 8px; }
+.tpd-list-label { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.tpd-list-label .tpd-value { font-size: 12px; }
+.tpd-textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 8px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  outline: none;
+  background: var(--color-background-alt-2, #2f2f35);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+.tpd-textarea:focus { border-color: #a970ff; }
+.tpd-button {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-background-alt-2, #2f2f35);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+.tpd-button:hover { background: rgba(255, 255, 255, 0.16); }
+.tpd-channel { overflow: hidden; text-overflow: ellipsis; }
+.tpd-empty { padding: 2px 8px 6px; color: var(--color-text-alt-2, #adadb8); font-size: 13px; }
+.tpd-backup { padding: 4px 8px; }
+.tpd-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tpd-note { margin-top: 6px; color: var(--color-text-alt-2, #adadb8); font-size: 13px; }
+.tpd-note:empty { display: none; }
+.tpd-credits {
+  margin-top: 8px;
+  padding: 10px 8px 4px;
+  border-top: 1px solid var(--color-border-base, rgba(83, 83, 95, 0.48));
+  color: var(--color-text-alt-2, #adadb8);
+  font-size: 12px;
+  text-align: center;
+}
+.tpd-credits a { color: #bf94ff; text-decoration: none; }
+.tpd-credits a:hover { text-decoration: underline; }
+
+.tpd-toast {
+  position: fixed;
+  left: 50%;
+  top: 64px;
+  z-index: 10000;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #18181b;
+  color: #efeff1;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+  font: 600 13px/1.4 Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  transform: translateX(-50%);
+}
+
 /* Fullscreen chat box, matching Twitch's chat input */
 .tpd-chatbox {
   position: absolute;

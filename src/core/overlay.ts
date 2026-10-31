@@ -115,9 +115,11 @@ export class Overlay implements Renderer {
   }
 
   applySettings(settings: Settings): void {
+    // Laying out resets the lanes, so settings that don't move them mustn't trigger it.
+    const moved = settings.fontSize !== this.settings.fontSize || settings.area !== this.settings.area;
     this.settings = settings;
     this.root.style.opacity = String(settings.opacity);
-    this.layoutLanes();
+    if (moved) this.layoutLanes();
   }
 
   /** ResizeObserver doesn't report on a page that isn't rendering, so mounting measures directly. */

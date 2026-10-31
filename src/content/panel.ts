@@ -1,6 +1,15 @@
 import type { Stats } from '../core/stats';
 import { t } from '../shared/i18n';
-import { activePreset, LIMITS, PRESETS, type Area, type PresetName, type Settings } from '../shared/settings';
+import {
+  activePreset,
+  hotkeyFromEvent,
+  LIMITS,
+  PRESETS,
+  type AnimatedMode,
+  type Area,
+  type PresetName,
+  type Settings,
+} from '../shared/settings';
 
 export interface PanelHost {
   settings(): Settings;
@@ -8,9 +17,18 @@ export interface PanelHost {
   channelOnly(): boolean;
   setChannelOnly(value: boolean): void;
   update(patch: Partial<Settings>): void;
+  /** For settings that never vary by channel, like blocklists and the hotkey. */
+  updateGlobal(patch: Partial<Settings>): void;
+  channels(): string[];
+  removeChannel(channel: string): void;
+  exportBackup(): string;
+  importBackup(text: string): Promise<void>;
+  resetDefaults(): Promise<void>;
   stats(): Stats | null;
   onScreen(): number;
 }
+
+const CONTACT_EMAIL = 'twitch@yumolab.com';
 
 const chevron =
   '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5L6 14l4-4-4-4z"/></svg>';
@@ -31,16 +49,19 @@ export class Panel {
   private statsTimer = 0;
   private lastReceived = 0;
   private statsList = el('dl', 'tpd-stats');
+  private quick = el('div', '');
+  private advanced = el('div', '');
+  private cancelHotkeyCapture: (() => void) | null = null;
 
   constructor(private host: PanelHost) {
     this.el.hidden = true;
     this.el.setAttribute('role', 'dialog');
     this.el.setAttribute('aria-label', t('panelOpen'));
     // Keeps Twitch from treating panel clicks and keys as player interactions.
-    for (const type of ['click', 'dblclick', 'keydown', 'keyup'] as const) {
+    for (const type of ['click', 'dblclick', 'keydown', 'keypress', 'keyup'] as const) {
       this.el.addEventListener(type, (event) => event.stopPropagation());
     }
-    this.el.append(
+    this.quick.append(
       this.toggleRow(t('danmaku'), 'tpd-row--title', () => host.settings().enabled, (enabled) => host.update({ enabled })),
       this.presets(),
       el('div', 'tpd-divider'),
@@ -49,12 +70,46 @@ export class Panel {
       this.slider('opacity', t('opacity'), 0.05, (v) => `${Math.round(v * 100)}%`),
       this.slider('fontSize', t('fontSize'), 1, (v) => `${v}px`),
       this.slider('delay', t('delay'), 0.5, (v) => t('unitSeconds', String(v)), t('delayHint')),
-      this.areaField(),
+      this.segmentField<Area>(
+        t('area'),
+        [['top', t('areaTop')], ['avoidCenter', t('areaAvoidCenter')], ['full', t('areaFull')]],
+        () => host.settings().area,
+        (area) => host.update({ area }),
+      ),
       el('div', 'tpd-divider'),
       this.toggleRow(t('thisChannelOnly'), '', () => host.channelOnly(), (value) => host.setChannelOnly(value)),
       this.statsSection(),
-      this.moreSettings(),
+      this.advancedButton(),
     );
+    this.advanced.hidden = true;
+    this.advanced.append(
+      this.backButton(),
+      el('div', 'tpd-heading', t('optionsGeneral')),
+      this.settingToggle('showNames', t('showNames')),
+      this.settingToggle('userColors', t('userColors')),
+      this.settingToggle('highlights', t('highlights')),
+      this.segmentField<AnimatedMode>(
+        t('animated'),
+        [['all', t('animatedAll')], ['limited', t('animatedLimited')], ['static', t('animatedStatic')]],
+        () => host.settings().animated,
+        (animated) => host.update({ animated }),
+      ),
+      el('div', 'tpd-heading', t('optionsFilters')),
+      this.settingToggle('hideCommands', t('hideCommands')),
+      this.settingToggle('hideBots', t('hideBots')),
+      this.settingToggle('hideEmoteOnly', t('hideEmoteOnly')),
+      this.slider('minWidth', t('minWidth'), 1, String),
+      this.listField('blockedWords', t('blockedWords')),
+      this.listField('blockedUsers', t('blockedUsers')),
+      el('div', 'tpd-heading', t('optionsBehavior')),
+      this.hotkeyRow(),
+      el('div', 'tpd-heading', t('optionsChannels')),
+      this.channelList(),
+      el('div', 'tpd-heading', t('optionsBackup')),
+      this.backupActions(),
+      this.credits(),
+    );
+    this.el.append(this.quick, this.advanced);
   }
 
   get isOpen(): boolean {
@@ -62,14 +117,24 @@ export class Panel {
   }
 
   toggle(): void {
-    this.el.hidden = !this.el.hidden;
-    if (this.isOpen) this.refresh();
-    else this.stopStats();
+    if (this.isOpen) this.close();
+    else {
+      this.el.hidden = false;
+      this.refresh();
+    }
   }
 
   close(): void {
     this.el.hidden = true;
+    this.showAdvanced(false);
     this.stopStats();
+  }
+
+  private showAdvanced(show: boolean): void {
+    this.cancelHotkeyCapture?.();
+    this.quick.hidden = show;
+    this.advanced.hidden = !show;
+    this.el.scrollTop = 0;
   }
 
   refresh(): void {
@@ -130,16 +195,146 @@ export class Panel {
     );
   }
 
-  private areaField(): HTMLElement {
+  private segmentField<T extends string>(
+    label: string,
+    options: [T, string][],
+    current: () => T,
+    choose: (value: T) => void,
+  ): HTMLElement {
     const field = el('div', 'tpd-field-group');
-    const head = el('div', 'tpd-row', t('area'));
-    const options: [Area, string][] = [
-      ['top', t('areaTop')],
-      ['avoidCenter', t('areaAvoidCenter')],
-      ['full', t('areaFull')],
-    ];
-    field.append(head, this.segmented(options, () => this.host.settings().area, (area) => this.host.update({ area }), t('area')));
+    field.append(el('div', 'tpd-row', label), this.segmented(options, current, choose, label));
     return field;
+  }
+
+  private settingToggle(key: keyof Settings, label: string): HTMLElement {
+    return this.toggleRow(
+      label,
+      '',
+      () => this.host.settings()[key] as boolean,
+      (value) => this.host.update({ [key]: value }),
+    );
+  }
+
+  private listField(key: 'blockedWords' | 'blockedUsers', label: string): HTMLElement {
+    const field = el('label', 'tpd-list-field');
+    const head = el('span', 'tpd-list-label', `${label} `);
+    head.append(el('span', 'tpd-value', t('listHint')));
+    const area = el('textarea', 'tpd-textarea');
+    area.spellcheck = false;
+    area.addEventListener('input', () => this.host.updateGlobal({ [key]: area.value.split('\n') }));
+    this.refreshers.push(() => {
+      // Saved lists are cleaned up, so repainting mid-edit would eat a trailing new line.
+      if (document.activeElement !== area) area.value = this.host.settings()[key].join('\n');
+    });
+    field.append(head, area);
+    return field;
+  }
+
+  private hotkeyRow(): HTMLElement {
+    const row = el('div', 'tpd-row');
+    const button = el('button', 'tpd-button');
+    button.type = 'button';
+    const paint = () => (button.textContent = this.host.settings().hotkey);
+    button.addEventListener('click', () => {
+      if (this.cancelHotkeyCapture) return;
+      button.textContent = t('hotkeyPrompt');
+      const capture = (event: KeyboardEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const hotkey = hotkeyFromEvent(event);
+        if (!hotkey) return;
+        this.cancelHotkeyCapture?.();
+        this.host.updateGlobal({ hotkey });
+        paint();
+      };
+      this.cancelHotkeyCapture = () => {
+        window.removeEventListener('keydown', capture, true);
+        this.cancelHotkeyCapture = null;
+        paint();
+      };
+      window.addEventListener('keydown', capture, true);
+    });
+    this.refreshers.push(() => {
+      if (!this.cancelHotkeyCapture) paint();
+    });
+    row.append(el('span', '', t('hotkey')), button);
+    return row;
+  }
+
+  private channelList(): HTMLElement {
+    const list = el('div', '');
+    this.refreshers.push(() => {
+      const names = this.host.channels();
+      if (names.length === 0) {
+        list.replaceChildren(el('div', 'tpd-empty', t('optionsChannelsEmpty')));
+        return;
+      }
+      list.replaceChildren(
+        ...names.map((name) => {
+          const row = el('div', 'tpd-row');
+          const remove = el('button', 'tpd-button', t('remove'));
+          remove.type = 'button';
+          remove.addEventListener('click', () => this.host.removeChannel(name));
+          row.append(el('span', 'tpd-channel', name), remove);
+          return row;
+        }),
+      );
+    });
+    return list;
+  }
+
+  private backupActions(): HTMLElement {
+    const wrapper = el('div', 'tpd-backup');
+    const actions = el('div', 'tpd-actions');
+    const note = el('div', 'tpd-note');
+    note.setAttribute('role', 'status');
+    const action = (label: string, run: () => void) => {
+      const button = el('button', 'tpd-button', label);
+      button.type = 'button';
+      button.addEventListener('click', run);
+      return button;
+    };
+
+    const file = el('input', '');
+    file.type = 'file';
+    file.accept = 'application/json,.json';
+    file.hidden = true;
+    file.addEventListener('change', async () => {
+      const selected = file.files?.[0];
+      file.value = '';
+      if (!selected) return;
+      try {
+        await this.host.importBackup(await selected.text());
+        note.textContent = t('importDone');
+      } catch {
+        note.textContent = t('importFailed');
+      }
+    });
+
+    actions.append(
+      action(t('export'), () => {
+        const link = el('a', '');
+        link.href = URL.createObjectURL(new Blob([this.host.exportBackup()], { type: 'application/json' }));
+        link.download = 'twitch-plus-settings.json';
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }),
+      action(t('import'), () => file.click()),
+      action(t('reset'), () => void this.host.resetDefaults()),
+      file,
+    );
+    wrapper.append(actions, note);
+    return wrapper;
+  }
+
+  private credits(): HTMLElement {
+    const footer = el('div', 'tpd-credits');
+    const email = el('a', '', CONTACT_EMAIL);
+    email.href = `mailto:${CONTACT_EMAIL}`;
+    const contact = el('div', '', `${t('contactUs')} `);
+    contact.append(email);
+    footer.append(el('div', '', t('madeBy')), contact);
+    return footer;
   }
 
   private slider(
@@ -239,12 +434,22 @@ export class Panel {
     set('batch', `${stats.batchMsAvg.toFixed(2)} ms`);
   }
 
-  private moreSettings(): HTMLElement {
+  private advancedButton(): HTMLElement {
     const button = el('button', 'tpd-disclosure');
     button.type = 'button';
     button.innerHTML = chevron;
-    button.prepend(el('span', '', t('moreSettings')));
-    button.addEventListener('click', () => void chrome.runtime.sendMessage({ type: 'open-options' }));
+    button.prepend(el('span', '', t('advancedSettings')));
+    button.addEventListener('click', () => this.showAdvanced(true));
+    return button;
+  }
+
+  private backButton(): HTMLElement {
+    const button = el('button', 'tpd-back');
+    button.type = 'button';
+    button.innerHTML = chevron;
+    button.append(el('span', '', t('advancedSettings')));
+    button.setAttribute('aria-label', t('back'));
+    button.addEventListener('click', () => this.showAdvanced(false));
     return button;
   }
 }

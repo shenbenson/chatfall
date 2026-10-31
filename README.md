@@ -8,7 +8,7 @@ A Chrome extension that flies Twitch chat across the video as danmaku (弹幕) c
 - **Merging:** repeated reactions become a single comment with a ×N badge
 - **Moderation:** deleted messages and banned users' messages leave the screen
 - **Chat delay** to line chat up with your stream delay
-- **Controls:** player buttons, a quick panel with presets and live stats, and a hotkey (Alt+D)
+- **Controls:** player buttons, a settings popup with quick and advanced views, presets, live stats, and a hotkey (Alt+D)
 - **Fullscreen chat box** (press Enter) that sends through Twitch's own chat input, so no login token touches the extension
 - **Settings:** global and per-channel, with import and export, in English and Chinese
 
@@ -45,7 +45,7 @@ The harness runs the real content script against a mock of Twitch's player marku
 - `settings=<json>`: settings to start with (defaults to the heaviest density)
 - `lang=zh`: show the UI in Chinese
 
-`window.harness.metrics()` returns batch time, frame pacing, long tasks and pipeline counts. Keep the tab visible, because browsers throttle hidden pages. `/options.html` serves the options page.
+`window.harness.metrics()` returns batch time, frame pacing, long tasks and pipeline counts. Keep the tab visible, because browsers throttle hidden pages.
 
 ## How it's built
 
@@ -54,3 +54,7 @@ The harness runs the real content script against a mock of Twitch's player marku
 Comments are compositor-driven `transform` animations from a pool of 150 nodes, so no JavaScript runs per frame. Lanes are chosen analytically at spawn, which guarantees that comments in a lane never touch.
 
 Twitch's markup can change. The selectors the extension depends on are all in `src/content/player.ts` and `src/content/chatBox.ts`.
+
+## Contact
+
+Made with ❤️ by YuMoLab. Contact us at [twitch@yumolab.com](mailto:twitch@yumolab.com).

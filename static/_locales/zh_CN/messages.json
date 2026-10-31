@@ -26,7 +26,9 @@
   "statFiltered": { "message": "已过滤" },
   "statDropped": { "message": "已丢弃" },
   "statBatch": { "message": "批处理耗时" },
-  "moreSettings": { "message": "更多设置" },
+  "advancedSettings": { "message": "高级设置" },
+  "back": { "message": "返回快捷设置" },
+  "openChannelHint": { "message": "请打开直播频道以更改弹幕设置。" },
   "chatOpen": { "message": "发送消息" },
   "chatPlaceholder": { "message": "发送消息" },
   "chatUnavailable": { "message": "聊天不可用。请登录并打开聊天面板。" },
@@ -47,7 +49,7 @@
   "hideCommands": { "message": "隐藏指令（以 ! 开头的消息）" },
   "hideBots": { "message": "隐藏已知机器人" },
   "hideEmoteOnly": { "message": "隐藏纯表情消息" },
-  "minWidth": { "message": "最短消息长度" },
+  "minWidth": { "message": "最短长度" },
   "blockedWords": { "message": "屏蔽词" },
   "blockedUsers": { "message": "屏蔽用户" },
   "listHint": { "message": "每行一个" },
@@ -59,6 +61,8 @@
   "importDone": { "message": "设置已导入。" },
   "importFailed": { "message": "该文件不是设置导出文件。" },
   "reset": { "message": "恢复默认" },
+  "madeBy": { "message": "由 YuMoLab 用 ❤️ 打造" },
+  "contactUs": { "message": "联系我们" },
   "unitSeconds": { "message": "$N$ 秒", "placeholders": { "n": { "content": "$1" } } },
   "unitPerSecond": { "message": "$N$/秒", "placeholders": { "n": { "content": "$1" } } }
 }

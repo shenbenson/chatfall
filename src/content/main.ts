@@ -14,6 +14,8 @@ import {
   loadSettings,
   onSettingsChanged,
   removeChannel,
+  exportSettings,
+  importSettings,
   saveChannel,
   saveGlobal,
   type StoredSettings,
@@ -21,6 +23,7 @@ import {
 
 const WATCH_INTERVAL_MS = 1000;
 const SAVE_DEBOUNCE_MS = 400;
+const TOAST_MS = 3000;
 
 const ICON_ON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13v2H3zM8 11h13v2H8zM3 16h11v2H3z"/></svg>';
@@ -137,6 +140,13 @@ class ChannelSession {
     if (!this.isFullscreen()) this.chatBox.close();
   }
 
+  /** Returns false when there's no player on this page to hold the panel. */
+  openPanel(): boolean {
+    if (!this.player) return false;
+    if (!this.panel.isOpen) this.togglePanel();
+    return true;
+  }
+
   closePanelOnOutsideClick(target: EventTarget | null): void {
     if (!this.panel.isOpen || !(target instanceof Node)) return;
     if (this.panel.el.contains(target) || this.settingsButton.wrap.contains(target)) return;
@@ -232,6 +242,8 @@ export class App {
   private session: ChannelSession | null = null;
   private saveTimer = 0;
   private saving: (() => void) | null = null;
+  /** What the next save has to write: channel names, or null for the global settings. */
+  private unsaved = new Set<string | null>();
 
   constructor(private createClient: CreateClient) {}
 
@@ -243,6 +255,9 @@ export class App {
   async start(): Promise<void> {
     this.stored = await loadSettings();
     onSettingsChanged(() => void this.reload());
+    chrome.runtime.onMessage.addListener((message: { type?: string }) => {
+      if (message?.type === 'open-settings') this.openSettings();
+    });
     this.route();
     this.session?.attach();
     // A low-frequency tick instead of observing the whole document: catches SPA routes the
@@ -263,6 +278,17 @@ export class App {
     this.stored = await loadSettings();
     const session = this.session;
     if (session) session.applySettings(this.settingsFor(session.channel));
+  }
+
+  /** The toolbar icon lands here. Settings live in the player, so other pages just say so. */
+  private openSettings(): void {
+    if (this.session?.openPanel()) return;
+    const toast = document.createElement('div');
+    toast.className = 'tpd-toast';
+    toast.setAttribute('role', 'status');
+    toast.textContent = t('openChannelHint');
+    document.body.append(toast);
+    window.setTimeout(() => toast.remove(), TOAST_MS);
   }
 
   private onKeydown(event: KeyboardEvent): void {
@@ -296,19 +322,54 @@ export class App {
     const overrides = this.stored.channels[channel];
     if (overrides) Object.assign(overrides, clean);
     else Object.assign(this.stored.global, clean);
-    this.session?.applySettings(this.settingsFor(channel));
-    this.persist(channel, !!overrides);
+    this.applyToSession();
+    this.persist(overrides ? channel : null);
+  }
+
+  private updateGlobal(patch: Partial<Settings>): void {
+    Object.assign(this.stored.global, sanitize(patch));
+    this.applyToSession();
+    this.persist(null);
+  }
+
+  private applyToSession(): void {
+    const session = this.session;
+    if (session) session.applySettings(this.settingsFor(session.channel));
   }
 
   /** Slider drags fire constantly, and sync storage only allows 120 writes a minute. */
-  private persist(channel: string, toChannel: boolean): void {
+  private persist(target: string | null): void {
     window.clearTimeout(this.saveTimer);
+    this.unsaved.add(target);
     this.saving = () => {
       this.saving = null;
-      const overrides = this.stored.channels[channel];
-      void (toChannel && overrides ? saveChannel(channel, overrides) : saveGlobal(this.stored.global));
+      for (const channel of this.unsaved) {
+        const overrides = channel && this.stored.channels[channel];
+        if (channel === null) void saveGlobal(this.stored.global);
+        else if (overrides) void saveChannel(channel, overrides);
+      }
+      this.unsaved.clear();
     };
     this.saveTimer = window.setTimeout(() => this.saving?.(), SAVE_DEBOUNCE_MS);
+  }
+
+  private dropPendingSave(): void {
+    window.clearTimeout(this.saveTimer);
+    this.saving = null;
+    this.unsaved.clear();
+  }
+
+  private async importBackup(text: string): Promise<void> {
+    await importSettings(text);
+    this.dropPendingSave();
+    await this.reload();
+  }
+
+  private async resetDefaults(): Promise<void> {
+    this.dropPendingSave();
+    this.stored.global = {};
+    await saveGlobal({});
+    this.applyToSession();
   }
 
   private setChannelOnly(channel: string, value: boolean): void {
@@ -321,7 +382,7 @@ export class App {
       delete this.stored.channels[channel];
       void removeChannel(channel);
     }
-    this.session?.applySettings(this.settingsFor(channel));
+    this.applyToSession();
   }
 
   panelHost(session: ChannelSession): PanelHost {
@@ -331,6 +392,12 @@ export class App {
       channelOnly: () => !!this.stored.channels[channel],
       setChannelOnly: (value) => this.setChannelOnly(channel, value),
       update: (patch) => this.update(channel, patch),
+      updateGlobal: (patch) => this.updateGlobal(patch),
+      channels: () => Object.keys(this.stored.channels).sort(),
+      removeChannel: (name) => this.setChannelOnly(name, false),
+      exportBackup: () => exportSettings(this.stored),
+      importBackup: (text) => this.importBackup(text),
+      resetDefaults: () => this.resetDefaults(),
       stats: () => session.stats,
       onScreen: () => session.overlay.onScreen,
     };

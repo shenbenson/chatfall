@@ -26,7 +26,9 @@
   "statFiltered": { "message": "Filtered" },
   "statDropped": { "message": "Dropped" },
   "statBatch": { "message": "Batch time" },
-  "moreSettings": { "message": "More settings" },
+  "advancedSettings": { "message": "Advanced settings" },
+  "back": { "message": "Back to quick settings" },
+  "openChannelHint": { "message": "Open a live channel to change danmaku settings." },
   "chatOpen": { "message": "Send a message" },
   "chatPlaceholder": { "message": "Send a message" },
   "chatUnavailable": { "message": "Chat isn't available. Log in and open the chat panel." },
@@ -47,7 +49,7 @@
   "hideCommands": { "message": "Hide commands (messages starting with !)" },
   "hideBots": { "message": "Hide known bots" },
   "hideEmoteOnly": { "message": "Hide emote-only messages" },
-  "minWidth": { "message": "Minimum message length" },
+  "minWidth": { "message": "Min length" },
   "blockedWords": { "message": "Blocked words" },
   "blockedUsers": { "message": "Blocked users" },
   "listHint": { "message": "One per line" },
@@ -59,6 +61,8 @@
   "importDone": { "message": "Settings imported." },
   "importFailed": { "message": "That file isn't a settings export." },
   "reset": { "message": "Reset to defaults" },
+  "madeBy": { "message": "Made with ❤️ by YuMoLab" },
+  "contactUs": { "message": "Contact us at" },
   "unitSeconds": { "message": "$N$s", "placeholders": { "n": { "content": "$1" } } },
   "unitPerSecond": { "message": "$N$/s", "placeholders": { "n": { "content": "$1" } } }
 }
