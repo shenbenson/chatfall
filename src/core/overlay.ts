@@ -1,5 +1,5 @@
 import { LaneAllocator } from './lanes';
-import type { LiveHandle, Prepared, Source } from './pipeline';
+import { Priority, type LiveHandle, type Prepared, type Source } from './pipeline';
 import { areaBands, type Settings } from '../shared/settings';
 
 export const POOL_SIZE = 150;
@@ -194,7 +194,9 @@ export class Overlay implements Renderer {
     const { showNames, userColors, highlights } = this.settings;
     bubble.name.textContent = showNames ? `${message.displayName}: ` : '';
     bubble.name.style.color = showNames && userColors ? message.color : '';
-    bubble.el.className = highlights && message.kind !== 'normal' ? `tpd-item tpd-${message.kind}` : 'tpd-item';
+    let className = highlights && message.kind !== 'normal' ? `tpd-item tpd-${message.kind}` : 'tpd-item';
+    if (prepared.priority === Priority.Own) className += ' tpd-own';
+    bubble.el.className = className;
     bubble.body.style.fontStyle = message.isAction ? 'italic' : '';
     let animated = 0;
     let previousWasEmote = false;

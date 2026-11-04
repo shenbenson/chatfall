@@ -10,6 +10,11 @@ const params = new URLSearchParams(location.search);
 const speed = Number(params.get('speed') ?? 1);
 const logName = params.get('log');
 const perSecond = Number(params.get('rate') ?? 30);
+/** The logged-in viewer, as Twitch's `login` cookie would name them. */
+const VIEWER = 'harnessviewer';
+
+/** Delivers a raw IRC line to the open channel, as Twitch echoes a sent message back. */
+let deliver: ((line: string) => void) | null = null;
 
 async function loadLog(): Promise<LogEntry[]> {
   if (!logName) return synthLog(30, perSecond);
@@ -23,6 +28,10 @@ const replayClient =
   (_channel, onEvent) => {
     const start = performance.now();
     let cursor = 0;
+    deliver = (line) => {
+      const event = parseLine(line);
+      if (event) onEvent(event);
+    };
     const timer = window.setInterval(() => {
       const elapsed = (performance.now() - start) * speed;
       while (cursor < log.length && log[cursor]!.t <= elapsed) {
@@ -69,6 +78,8 @@ function mockTwitchChat(): void {
   document.querySelector('[data-a-target="chat-send-button"]')!.addEventListener('click', () => {
     if (!value) return;
     (window as unknown as { sentMessages: string[] }).sentMessages.push(value);
+    const id = `sent-${Date.now()}`;
+    deliver?.(`@color=#1E90FF;display-name=${VIEWER};emotes=;id=${id} :${VIEWER}!${VIEWER}@${VIEWER}.tmi.twitch.tv PRIVMSG #testchannel :${value}`);
     value = '';
     input.textContent = '';
   });
@@ -94,6 +105,7 @@ async function main(): Promise<void> {
   const log = await loadLog();
   const overrides = params.get('settings');
   await saveGlobal(sanitize(overrides ? JSON.parse(overrides) : { density: 40, duration: 8, area: '100' }));
+  document.cookie = `login=${VIEWER}; path=/`;
   startVideo();
   mockTwitchChat();
   document.querySelector('[data-a-target="player-fullscreen-button"]')!.addEventListener('click', () => {

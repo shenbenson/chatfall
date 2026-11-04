@@ -43,6 +43,14 @@
 .tpd-highlighted { color: #ffd37a; }
 .tpd-mention { color: #ff9e9e; }
 .tpd-first { color: #7fe7c4; }
+/* The viewer's own message. Border and padding sit inside the line height, so lanes don't move. */
+.tpd-own {
+  padding: 0 0.35em;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 0.35em;
+  background: rgba(145, 71, 255, 0.35);
+  line-height: calc(1.5em - 4px);
+}
 
 /* Player control buttons, matching Twitch's own 32px round icon buttons */
 .tpd-control { display: inline-flex; position: relative; }
