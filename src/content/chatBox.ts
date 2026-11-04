@@ -1,6 +1,9 @@
 import { t } from '../shared/i18n';
 
-const CONFIRM_DELAY_MS = 200;
+/** Twitch's chat component picks up the editor's value a moment after the editor has it. */
+const SETTLE_MS = 120;
+const CONFIRM_TIMEOUT_MS = 1500;
+const CONFIRM_POLL_MS = 50;
 /** Slate reads the DOM selection on a 100ms throttle. */
 const SELECTION_SYNC_MS = 150;
 const IDLE_CLOSE_MS = 4000;
@@ -40,7 +43,7 @@ export async function sendThroughTwitch(text: string): Promise<SendResult> {
     input.dispatchEvent(paste);
     if (!paste.defaultPrevented) return 'failed';
   }
-  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
 
   const send = document.querySelector<HTMLButtonElement>('[data-a-target="chat-send-button"]');
   if (send && !send.disabled) {
@@ -48,8 +51,12 @@ export async function sendThroughTwitch(text: string): Promise<SendResult> {
   } else {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
   }
-  await new Promise((resolve) => setTimeout(resolve, CONFIRM_DELAY_MS));
-  return readInput(input).trim() === '' ? 'sent' : 'failed';
+  // Twitch empties the input once it accepts the message, which can take a round trip.
+  for (let waited = 0; waited < CONFIRM_TIMEOUT_MS; waited += CONFIRM_POLL_MS) {
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_POLL_MS));
+    if (readInput(input).trim() === '') return 'sent';
+  }
+  return 'failed';
 }
 
 export class ChatBox {
