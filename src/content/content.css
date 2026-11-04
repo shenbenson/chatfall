@@ -367,12 +367,21 @@
 }
 .tpd-chatbox input::placeholder { color: rgba(239, 239, 241, 0.6); }
 .tpd-chatbox input:focus { border-color: #9147ff; box-shadow: 0 0 0 1px #9147ff, 0 4px 16px rgba(0, 0, 0, 0.5); }
-.tpd-chatbox-error {
-  margin-bottom: 4px;
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: #18181b;
-  color: #ff9e9e;
-  font-size: 12px;
+.tpd-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 68px;
+  z-index: 3000;
+  max-width: calc(100% - 32px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.8);
+  color: rgba(239, 239, 241, 0.85);
+  font: 500 12px/16px Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.2s, transform 0.2s;
 }
-.tpd-chatbox-error:empty { display: none; }
+.tpd-toast--visible { opacity: 1; transform: translate(-50%, 0); }
+.tpd-toast--failed { color: #ff9e9e; }

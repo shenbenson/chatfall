@@ -7,6 +7,7 @@ const CONFIRM_POLL_MS = 50;
 /** Slate reads the DOM selection on a 100ms throttle. */
 const SELECTION_SYNC_MS = 150;
 const IDLE_CLOSE_MS = 4000;
+const TOAST_MS = 1800;
 
 type SendResult = 'sent' | 'unavailable' | 'failed';
 
@@ -61,20 +62,23 @@ export async function sendThroughTwitch(text: string): Promise<SendResult> {
 
 export class ChatBox {
   readonly el = document.createElement('div');
+  /** Says whether a message went out, since the box has already closed by then. */
+  readonly toast = document.createElement('div');
   private input = document.createElement('input');
-  private error = document.createElement('div');
   private sending = false;
   private idleTimer = 0;
+  private toastTimer = 0;
 
   constructor() {
     this.el.className = 'tpd-chatbox';
     this.el.hidden = true;
-    this.error.className = 'tpd-chatbox-error';
+    this.toast.className = 'tpd-toast';
+    this.toast.setAttribute('role', 'status');
     this.input.type = 'text';
     this.input.maxLength = 500;
     this.input.placeholder = t('chatPlaceholder');
     this.input.setAttribute('aria-label', t('chatPlaceholder'));
-    this.el.append(this.error, this.input);
+    this.el.append(this.input);
 
     // Otherwise typing here would trigger Twitch's player hotkeys (f, m, k...).
     for (const type of ['keydown', 'keyup', 'keypress'] as const) {
@@ -115,8 +119,15 @@ export class ChatBox {
   close(): void {
     window.clearTimeout(this.idleTimer);
     this.el.hidden = true;
-    this.error.textContent = '';
     this.input.blur();
+  }
+
+  private showToast(text: string, failed: boolean): void {
+    window.clearTimeout(this.toastTimer);
+    this.toast.textContent = text;
+    this.toast.classList.toggle('tpd-toast--failed', failed);
+    this.toast.classList.add('tpd-toast--visible');
+    this.toastTimer = window.setTimeout(() => this.toast.classList.remove('tpd-toast--visible'), TOAST_MS);
   }
 
   private async submit(): Promise<void> {
@@ -126,8 +137,8 @@ export class ChatBox {
       return;
     }
     if (this.sending) return;
-    // Sending takes a few hundred ms, so the box gets out of the way first and comes back only
-    // if the message didn't go through.
+    // Sending takes a few hundred ms, so the box gets out of the way first. A message that didn't
+    // go through stays as the draft, so the next Enter brings it back to retry.
     this.sending = true;
     this.input.value = '';
     this.close();
@@ -136,9 +147,11 @@ export class ChatBox {
     // Focus is still in Twitch's input, where the next Enter wouldn't reach us.
     const twitchInput = document.activeElement as HTMLElement | null;
     if (twitchInput !== this.input) twitchInput?.blur();
-    if (result === 'sent') return;
+    if (result === 'sent') {
+      this.showToast(t('chatSent'), false);
+      return;
+    }
     if (!this.input.value.trim()) this.input.value = text;
-    this.open();
-    this.error.textContent = t(result === 'unavailable' ? 'chatUnavailable' : 'chatFailed');
+    this.showToast(t(result === 'unavailable' ? 'chatUnavailable' : 'chatFailed'), true);
   }
 }

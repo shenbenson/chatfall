@@ -165,7 +165,7 @@ class ChannelSession {
     this.player = player;
     player.overlayParent.insertBefore(this.overlay.root, player.overlayAnchor);
     this.overlay.measure();
-    player.container.append(this.panel.el, this.chatBox.el);
+    player.container.append(this.panel.el, this.chatBox.el, this.chatBox.toast);
     this.bindVideo(player.video);
     // Scoped to the player, and only ever re-checks attachment.
     this.observer = new MutationObserver(() => {
@@ -223,6 +223,7 @@ class ChannelSession {
     this.stats.destroy();
     this.panel.destroy();
     this.chatBox.el.remove();
+    this.chatBox.toast.remove();
     this.toggle.wrap.remove();
     this.settingsButton.wrap.remove();
     this.chatButton.wrap.remove();
