@@ -126,17 +126,19 @@ export class ChatBox {
       return;
     }
     if (this.sending) return;
+    // Sending takes a few hundred ms, so the box gets out of the way first and comes back only
+    // if the message didn't go through.
     this.sending = true;
+    this.input.value = '';
+    this.close();
     const result = await sendThroughTwitch(text);
     this.sending = false;
-    if (result === 'sent') {
-      this.input.value = '';
-      this.close();
-      // Focus is still in Twitch's input, where the next Enter wouldn't reach us.
-      (document.activeElement as HTMLElement | null)?.blur();
-      return;
-    }
+    // Focus is still in Twitch's input, where the next Enter wouldn't reach us.
+    const twitchInput = document.activeElement as HTMLElement | null;
+    if (twitchInput !== this.input) twitchInput?.blur();
+    if (result === 'sent') return;
+    if (!this.input.value.trim()) this.input.value = text;
+    this.open();
     this.error.textContent = t(result === 'unavailable' ? 'chatUnavailable' : 'chatFailed');
-    if (this.isOpen) this.input.focus();
   }
 }
