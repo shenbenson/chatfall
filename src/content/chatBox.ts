@@ -1,6 +1,8 @@
 import { t } from '../shared/i18n';
 
 const CONFIRM_DELAY_MS = 200;
+/** Slate reads the DOM selection on a 100ms throttle. */
+const SELECTION_SYNC_MS = 150;
 const IDLE_CLOSE_MS = 4000;
 
 type SendResult = 'sent' | 'unavailable' | 'failed';
@@ -24,9 +26,19 @@ export async function sendThroughTwitch(text: string): Promise<SendResult> {
     setter?.call(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   } else {
-    // The editor only tracks input it sees as beforeinput events, which execCommand produces.
-    document.execCommand('selectAll');
-    document.execCommand('insertText', false, text);
+    // Twitch's Slate editor ignores text written into its DOM, including execCommand's, but handles
+    // a paste itself. Selecting everything first makes the paste replace any draft.
+    const range = document.createRange();
+    range.selectNodeContents(input);
+    const selection = getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    await new Promise((resolve) => setTimeout(resolve, SELECTION_SYNC_MS));
+    const data = new DataTransfer();
+    data.setData('text/plain', text);
+    const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    input.dispatchEvent(paste);
+    if (!paste.defaultPrevented) return 'failed';
   }
   await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 

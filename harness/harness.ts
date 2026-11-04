@@ -54,10 +54,22 @@ function startVideo(): void {
   void video.play();
 }
 
+/**
+ * Like Twitch's Slate editor, text only counts once the editor has handled it itself. Text the
+ * browser writes into the DOM directly is ignored, and the send button sends the editor's value.
+ */
 function mockTwitchChat(): void {
   const input = document.querySelector<HTMLElement>('[data-a-target="chat-input"]')!;
+  let value = '';
+  input.addEventListener('paste', (event) => {
+    event.preventDefault();
+    value = event.clipboardData?.getData('text/plain') ?? '';
+    input.textContent = value;
+  });
   document.querySelector('[data-a-target="chat-send-button"]')!.addEventListener('click', () => {
-    (window as unknown as { sentMessages: string[] }).sentMessages.push(input.textContent ?? '');
+    if (!value) return;
+    (window as unknown as { sentMessages: string[] }).sentMessages.push(value);
+    value = '';
     input.textContent = '';
   });
   (window as unknown as { sentMessages: string[] }).sentMessages = [];
