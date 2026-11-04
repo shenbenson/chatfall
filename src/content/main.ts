@@ -1,6 +1,6 @@
 import { ChatBox } from './chatBox';
 import { Panel, type PanelHost } from './panel';
-import { channelFromPath, findControlsGroup, findPlayer, type PlayerParts } from './player';
+import { channelFromPath, findControlBar, findControlsGroup, findPlayer, type PlayerParts } from './player';
 import { EmoteDirectory, ImageCache } from '../core/emotes';
 import { Engine } from '../core/engine';
 import type { IrcEvent } from '../core/irc';
@@ -69,6 +69,7 @@ class ChannelSession {
   private client: ChatClient;
   private player: PlayerParts | null = null;
   private observer: MutationObserver | null = null;
+  private idleObserver: MutationObserver | null = null;
   private checkScheduled = false;
   private destroyed = false;
   private cleanupVideo: (() => void) | null = null;
@@ -105,6 +106,17 @@ class ChannelSession {
 
   toggleEnabled(): void {
     this.app.update(this.channel, { enabled: !this.app.settingsFor(this.channel).enabled });
+  }
+
+  /**
+   * The panel goes when Twitch hides its own UI, since its button goes with it. It stays while the
+   * pointer or focus is in it, so reading or typing there never loses it.
+   */
+  private closePanelWhenIdle(): void {
+    const bar = this.player && findControlBar(this.player.root);
+    if (!this.panel.isOpen || bar?.getAttribute('data-a-visible') !== 'false') return;
+    if (this.panel.el.matches(':hover') || this.panel.el.contains(document.activeElement)) return;
+    this.togglePanel();
   }
 
   private togglePanel(): void {
@@ -177,12 +189,16 @@ class ChannelSession {
       });
     });
     this.observer.observe(player.root, { childList: true, subtree: true });
+    this.idleObserver = new MutationObserver(() => this.closePanelWhenIdle());
+    this.idleObserver.observe(player.root, { attributes: true, attributeFilter: ['data-a-visible'], subtree: true });
     this.syncFullscreen();
   }
 
   private unmount(): void {
     this.observer?.disconnect();
     this.observer = null;
+    this.idleObserver?.disconnect();
+    this.idleObserver = null;
     this.cleanupVideo?.();
     this.cleanupVideo = null;
     this.player = null;

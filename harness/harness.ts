@@ -86,6 +86,20 @@ function mockTwitchChat(): void {
   (window as unknown as { sentMessages: string[] }).sentMessages = [];
 }
 
+/** Like Twitch, the controls hide after a few seconds without the mouse moving over the player. */
+function mockIdleControls(): void {
+  const root = document.querySelector<HTMLElement>('[data-a-target="video-player"]')!;
+  const bar = document.querySelector<HTMLElement>('[data-a-target="player-controls"]')!;
+  let timer = 0;
+  const wake = () => {
+    bar.setAttribute('data-a-visible', 'true');
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => bar.setAttribute('data-a-visible', 'false'), 5000);
+  };
+  root.addEventListener('mousemove', wake);
+  wake();
+}
+
 /** Frame pacing for the readout. This loop is the harness measuring itself, not part of the overlay. */
 function trackFrames() {
   const frames = { count: 0, over20: 0, worst: 0, last: performance.now() };
@@ -108,6 +122,7 @@ async function main(): Promise<void> {
   document.cookie = `login=${VIEWER}; path=/`;
   startVideo();
   mockTwitchChat();
+  mockIdleControls();
   document.querySelector('[data-a-target="player-fullscreen-button"]')!.addEventListener('click', () => {
     const container = document.querySelector('.video-player')!;
     void (document.fullscreenElement ? document.exitFullscreen() : container.requestFullscreen());

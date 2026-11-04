@@ -37,6 +37,11 @@ export function findPlayer(): PlayerParts | null {
   return null;
 }
 
+/** Twitch's control bar. Its `data-a-visible` turns "false" when the player UI hides after a few idle seconds. */
+export function findControlBar(root: HTMLElement): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[data-a-target="player-controls"]');
+}
+
 export function findControlsGroup(root: HTMLElement): HTMLElement | null {
   return root.querySelector<HTMLElement>('.player-controls__right-control-group');
 }
