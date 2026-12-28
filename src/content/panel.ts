@@ -32,6 +32,7 @@ export interface PanelHost {
 }
 
 const CONTACT_EMAIL = 'twitch@yumolab.com';
+const SITE_URL = 'https://yumolab.com';
 
 const chevron =
   '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5L6 14l4-4-4-4z"/></svg>';
@@ -344,7 +345,13 @@ export class Panel {
     email.href = `mailto:${CONTACT_EMAIL}`;
     const contact = el('div', '', `${t('contactUs')} `);
     contact.append(email);
-    footer.append(el('div', '', t('madeBy')), contact);
+    const madeBy = el('div', '');
+    const site = el('a', '', t('madeBy'));
+    site.href = SITE_URL;
+    site.target = '_blank';
+    site.rel = 'noopener';
+    madeBy.append(site);
+    footer.append(madeBy, contact);
     return footer;
   }
 

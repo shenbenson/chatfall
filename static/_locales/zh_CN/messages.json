@@ -63,7 +63,7 @@
   "importDone": { "message": "设置已导入。" },
   "importFailed": { "message": "该文件不是设置导出文件。" },
   "reset": { "message": "恢复默认" },
-  "madeBy": { "message": "由 YuMoLab 用 ❤️ 打造" },
+  "madeBy": { "message": "Made with ❤️ by YuMoLab" },
   "contactUs": { "message": "联系我们" },
   "unitSeconds": { "message": "$N$ 秒", "placeholders": { "n": { "content": "$1" } } },
   "unitPerSecond": { "message": "$N$/秒", "placeholders": { "n": { "content": "$1" } } }

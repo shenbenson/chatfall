@@ -57,4 +57,4 @@ Twitch's markup can change. The selectors the extension depends on are all in `s
 
 ## Contact
 
-Made with ❤️ by YuMoLab. Contact us at [twitch@yumolab.com](mailto:twitch@yumolab.com).
+Made with ❤️ by [YuMoLab](https://yumolab.com). Contact us at [twitch@yumolab.com](mailto:twitch@yumolab.com).
